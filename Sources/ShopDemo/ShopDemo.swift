@@ -39,6 +39,30 @@ struct ShopView: View {
                 }
             }
             Text("Subtotal: \((try? shop.cart.subtotalCents()) ?? 0) cents")
+            Toggle("Apply \(discount.percent)% discount", isOn: $isDiscountApplied)
+            Text(totalText)
         }.padding().frame(minWidth: 400).id(revision)
+    }
+
+    @State private var isDiscountApplied = false
+    private let discount = PercentDiscount(percent: 10)
+
+    private var totalText: String {
+        let strategy: any DiscountStrategy = isDiscountApplied ? discount : NoDiscount()
+        guard let total = try? checkoutTotal(cart: shop.cart, strategy: strategy) else {
+            return "Total: unavailable"
+        }
+        return "Total: \(total) cents"
+    }
+}
+
+private struct NoDiscount: DiscountStrategy {
+    func discountCents(for subtotalCents: Int) -> Int { 0 }
+}
+
+private struct PercentDiscount: DiscountStrategy {
+    let percent: Int
+    func discountCents(for subtotalCents: Int) -> Int {
+        subtotalCents / 100 * percent + subtotalCents % 100 * percent / 100
     }
 }

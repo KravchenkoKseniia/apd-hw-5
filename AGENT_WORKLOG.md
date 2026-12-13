@@ -50,3 +50,43 @@ asked it to discard everything (code, plan, worklog), and restarted step by step
   checks the strategy is called exactly once with the subtotal.
 - I reviewed the code and removed all comments from the tests.
 - Verified: `swift test` passes 18 own tests.
+
+## Step 4: CatalogData
+
+- I proposed a shared decoding function to avoid duplication between the two catalogs; the
+  agent made it a file-private helper.
+- Decision: no validation in `CatalogData`; invalid products are returned as decoded, and
+  `Cart.add` rejects them. Validation rules stay in one place (`CartDomain`).
+- Agent wrote `CatalogTests` (order, empty array, no validation, five malformed-JSON cases,
+  fetch called exactly once per load, transport and decoding errors propagate). The tests
+  failed on the stubs (15 errors) and passed after implementation.
+- I reviewed the code.
+- Verified: `swift test` passes 25 own tests.
+
+## Step 5: ShoppingApp
+
+- We discussed why `reload()` sets `.loading` first: the method is synchronous, so the UI never
+  sees `.loading`; only the injected source can observe it during `load()`. We also agreed
+  that in `.failed` state `add` throws `unknownProduct`, while `remove` still works because it
+  goes straight to the cart.
+- Agent implemented `Shop` and wrote `ShopTests` with a `SpySource` (queued results, call
+  counter, `onLoad` hook to read the state during loading). The tests failed on the stubs
+  (22 errors) and passed after implementation.
+- I reviewed the code.
+- Verified: `swift test` passes 36 own tests and both provided `PublicTests`.
+
+## Step 6: Discount in the demo UI
+
+- I ran `swift run ShopDemo` and noticed the provided UI had no way to apply a discount.
+- Decision: add it only to `ShopDemo` (not graded), leaving the three graded modules untouched.
+  Concrete strategies `NoDiscount` and `PercentDiscount` are private to `ShopDemo`, so
+  `CartDomain` keeps only the protocol.
+- `PercentDiscount` divides before multiplying to avoid `Int` overflow on large subtotals while
+  keeping cents (590 → discount 59).
+- Verified: `swift build` without warnings, `swift test` still green.
+
+## Manual verification
+
+- I ran `swift run ShopDemo` and checked: initial "Catalog not loaded"; reload shows Apple and
+  Tea; Add / Remove one update the cart and the subtotal; the 10% discount toggle changes Total
+  (590 → 531; after removing one Apple: 465 → 419).
